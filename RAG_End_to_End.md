@@ -172,7 +172,33 @@ Imagine the interviewer says, "Design a question-answering system over a company
 
 Then describe indexing: parse the documents, chunk them along their structure, attach metadata and permissions, embed them and store them in both a vector index and a keyword index. Next describe the query path: rewrite the question if needed, apply permission filters, run hybrid search, fuse the results, re-rank, build the prompt with citations and generate, and refuse politely when the evidence is weak. Then explain how you would measure it, with retrieval metrics, faithfulness and relevancy scores, a golden dataset and user feedback. Finish with scaling, freshness, security and the trade-offs you made. Start simple, and add complexity only where measurement shows a need.
 
-## 19. Interview questions with answers
+## 19. Working through the retrieval numbers
+
+Suppose that for one question there are two relevant chunks in the whole collection. The system returns three results: the first is irrelevant, and the second and third are relevant. Precision at 3 is two out of three, about 0.67. Recall at 3 is two out of two, which is 1. The reciprocal rank is one half, because the first relevant result is in second place. Mean Reciprocal Rank is the average of this value over many questions.
+
+**NDCG** needs one more step. **DCG** adds up the relevance of each result, divided by the logarithm, base 2, of its position plus one. Our results give 0 for the first, 1 divided by about 1.585 for the second, which is 0.63, and 1 divided by 2 for the third, which is 0.50. DCG is about 1.13. The **ideal** order would place the two relevant chunks first, giving 1 plus 0.63, or 1.63. NDCG is 1.13 divided by 1.63, about 0.69. All the relevant chunks were found, but not at the top.
+
+Now let us see **reciprocal rank fusion** with k equal to 60. Document A is first in keyword search and fifth in vector search, so it scores 1/61 plus 1/65, about 0.0318. Document B is third in both, scoring 2/63, also about 0.0317. Document C is first in only one list, scoring about 0.0164. Appearing well in both lists beats appearing at the top of only one.
+
+## 20. Judging and tuning the embedding model
+
+Public leaderboards such as **MTEB** compare embedding models, but your own data is what counts. Build a set of real questions with their correct chunks and compare recall for a few models. Also consider the vector size, since larger vectors need more storage and slower search, as well as language support, maximum input length, cost and whether data may leave your system. Some models are trained so that the vector can be shortened with little loss, an idea called **Matryoshka embeddings**. Some also expect a special prefix that marks text as a query or a document.
+
+If you fine-tune an embedding model, you need pairs of questions and matching chunks. The most useful training signal comes from **hard negatives**, which are chunks that look relevant but are not. Be careful that a supposed negative is not actually a correct answer.
+
+In HNSW, three settings are worth naming. **M** is the number of links per point. **efConstruction** controls how carefully the graph is built. **efSearch** controls how widely each query searches. Raising them usually improves recall at the cost of memory or time. Strict metadata filters can also hurt approximate search, so test filtered queries specifically.
+
+## 21. Conversations and structured data
+
+In a chat, the user may ask, "How much leave do I get?" and then "And during the first year?" The second question is meaningless alone. The system should use the history to rewrite it into "How much leave do I get during the first year?" before searching. It should also recognise messages such as "thank you" that need no retrieval at all.
+
+Not all knowledge lives in documents. For questions such as "What were total sales last month?", the right tool is a database. In **text-to-SQL**, the model is given the table descriptions and writes a query, which is checked and run with read-only permission. Retrieving text chunks and asking a model to add up numbers is a poor substitute. A router can send each question to documents, a database or both.
+
+## 22. A debugging story
+
+Imagine users report that answers about a refund policy are wrong. You read the traces and see that the retrieved chunks come from last year's policy. The model was faithful to what it received, so the faithfulness score looked healthy. The real cause is in indexing: the old document was never removed. The fix is to handle updates and deletions properly, store effective dates as metadata, filter out expired versions and add such questions to the test set. This story is a good illustration of why high faithfulness does not prove a correct answer.
+
+## 23. Interview questions with answers
 
 Say your own answer aloud before reading each one.
 
@@ -200,6 +226,6 @@ Say your own answer aloud before reading each one.
 
 **When would you not use agentic RAG?** When questions are simple and one search is enough. The extra calls add cost, delay and unpredictability.
 
-## 20. The whole idea in one paragraph
+## 24. The whole idea in one paragraph
 
 A language model cannot know everything, so RAG lets it look things up. Documents are parsed, cut into chunks, embedded and indexed in advance. For each question, the system searches by meaning and by keywords, re-ranks the results, places the best evidence in a prompt and asks the model to answer from it. Advanced designs add smarter queries, graphs, structure-based or rule-based retrieval, and agents that decide how to search. The quality of the whole system depends on measuring retrieval and generation separately, trusting automatic judges only after checking them against people, and fixing the exact stage that fails.

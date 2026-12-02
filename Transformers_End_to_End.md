@@ -265,7 +265,35 @@ Let us follow "The cat sat on the" through a modern decoder model. The tokenizer
 
 Try to tell this story from memory in about three minutes. If you can do it smoothly, you understand the Transformer.
 
-## 26. Interview questions with answers
+## 26. Following the shapes
+
+Interviewers often check whether you can follow the sizes of the data. Suppose there are 5 tokens, d_model is 512 and there are 8 heads. The input is a grid of 5 by 512. In each head, Q, K and V are each 5 by 64. Multiplying Q by the transpose of K gives a 5 by 5 grid of scores. After softmax, multiplying by V gives 5 by 64. Joining the 8 heads gives 5 by 512 again, and W_O keeps that shape. The feed-forward network expands to 5 by 2048 and returns to 5 by 512. Because input and output shapes match, blocks can be stacked and residual additions work. Finally, with a vocabulary of 50,000 tokens, the output layer gives 5 by 50,000 logits. In real training there is also a batch dimension in front.
+
+## 27. Emerging abilities and scale
+
+As models grew, researchers noticed regular patterns called **scaling laws**: the loss falls in a fairly predictable way as we increase parameters, data and computing power. Later work, often called **Chinchilla**, showed that many large models had been trained on too little data for their size, and that data and parameters should grow together.
+
+Large models also show **in-context learning**. If you place a few examples in the prompt, the model follows the pattern without any change to its weights. This is the basis of few-shot prompting, and it is different from fine-tuning, which does change weights.
+
+## 28. Mixture of Experts, a closer look
+
+In a Mixture of Experts layer, the single feed-forward network is replaced by many. A small **router** scores the experts for each token and sends the token to the best few. The model therefore holds a very large number of parameters but uses only a part of them for each token. The difficulties are that some experts may receive most of the traffic while others learn little, so training adds ways to **balance the load**, and that all experts must still be stored in memory, which complicates serving.
+
+## 29. Weaknesses that tokenization explains
+
+Some odd mistakes come from tokens. A model may struggle to count the letters in a word because it sees pieces and not individual letters. Arithmetic can suffer because numbers are split unevenly. Some languages need many more tokens than English for the same meaning, which makes them costlier and uses up the context faster. A small change such as a leading space can produce a different token.
+
+## 30. Common confusions to clear up
+
+**Attention weights are not a full explanation** of a model's decision. They show where information was mixed in one head of one layer, but the final answer depends on many layers working together.
+
+**Encoder and decoder differ mainly in what they can see.** The underlying attention operation is the same.
+
+**Training is parallel, but generation is sequential.** During training the correct previous tokens are already known, so all positions can be computed at once. During generation each token depends on the one just produced.
+
+**A longer context window does not guarantee better use of it.** The model may accept a long input and still overlook details in it.
+
+## 31. Interview questions with answers
 
 Read each question, say your own answer aloud, and only then read the answer.
 
@@ -299,6 +327,6 @@ Read each question, say your own answer aloud, and only then read the answer.
 
 **Is FlashAttention an approximation?** No. It computes exact attention in a memory-efficient way.
 
-## 27. The whole idea in one paragraph
+## 32. The whole idea in one paragraph
 
 Text is cut into tokens, and each token becomes a vector that carries meaning. Position information tells the model the order. In each block, attention lets tokens share information, and the feed-forward network lets each token process it, while residual connections and normalization keep the deep stack trainable. At the end, the model gives a probability for every possible next token. Training adjusts the weights so that the correct token becomes more likely, and generation repeats the prediction one token at a time, using a cache to avoid repeated work.

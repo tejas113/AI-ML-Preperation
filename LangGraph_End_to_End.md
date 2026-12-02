@@ -150,7 +150,35 @@ A state field may get overwritten unexpectedly because no reducer was set, or a 
 
 If your task is a single model call, or a short fixed sequence, plain code is simpler and easier to maintain. LangGraph becomes worthwhile when you need branching, loops, saved state, human approval, resuming after failure, or coordination between several agents. Other frameworks exist, such as Google's Agent Development Kit, CrewAI, AutoGen and LlamaIndex Workflows. At Google it is sensible to know that the Agent Development Kit exists. The ideas of state, tools, control flow and memory carry over between all of them.
 
-## 19. Interview questions with answers
+## 19. Parallel branches in more detail
+
+When one node has edges to several nodes, those nodes run in the same super-step. This is called **fan-out**. A later node that collects their results is called **fan-in**. Suppose we search a document index and a web source at the same time, and then combine the results. Both search nodes write to a list of documents, so that field needs a reducer that joins lists.
+
+You should not rely on the order in which parallel results arrive. If order matters, store a score or position with each result and sort afterwards. Branches of unequal length also need care, so that the combining node does not run before all the work it needs is ready. LangGraph lets you make a node wait for a group of nodes. If one parallel branch fails, think about whether the whole step should fail or whether the node should record the error and let the others continue.
+
+## 20. Designing a good state
+
+State design shapes the whole application. Keep only what later steps need. Large objects make every checkpoint bigger and slower, so it is often better to store a large file elsewhere and keep a reference in the state. Give fields clear names and types. Keep a retry counter and an error field if the graph has loops or fallbacks.
+
+LangGraph also allows the graph's **input** and **output** to have their own smaller schemas, so callers do not see internal working fields. Nodes may use **private** fields that are only for communication between a few steps. Separately, **runtime context** or configuration carries values that should not change during a run, such as a user identifier or the chosen model.
+
+## 21. Deploying and testing
+
+A compiled graph is ordinary application code, so it can be served behind a web API. In production you need a database-backed checkpointer, because several server copies must be able to reach the same thread. You must decide what happens if two requests arrive for one thread at once. Long runs should happen as background jobs, with the user able to see progress. LangChain also offers a hosted platform for deploying graphs.
+
+Be careful when you change a graph while old threads are still paused. Saved state may not match the new fields or node names, so make changes compatible or let old runs finish first.
+
+For testing, begin with each node alone, giving it a small state and checking the update it returns. Test routing functions with every case. Then test whole paths using a fake model with fixed replies, so that tests are quick and repeatable. Finally, run evaluations with the real model on a set of realistic examples.
+
+LangGraph also has a **Functional API**, which lets you add persistence and pausing to ordinary Python functions without drawing an explicit graph. It is enough to know that both styles run on the same underlying engine.
+
+## 22. A supervisor example
+
+Imagine an assistant for a travel company. The supervisor reads the request, "Find me a flight and tell me if I need a visa." It hands the first part to a flight agent that has search tools, and the second to a documents agent that uses retrieval over visa rules. Each returns its result to the supervisor, which checks that both parts are answered and writes the reply.
+
+In the state we would keep the messages, the results from each specialist and a counter of handoffs, so that two agents cannot pass a task back and forth forever. A booking action would pause for the user's approval. If the interviewer asks why you did not use one agent, explain what separation gives here: smaller tool lists, focused instructions and different permissions. If those benefits are small, say that one agent would do.
+
+## 23. Interview questions with answers
 
 **What is LangGraph and why use it?** It is a framework for building stateful LLM workflows and agents as graphs. I use it when I need branching, loops, persistence or human approval, while keeping control over how the application behaves.
 
@@ -170,6 +198,6 @@ If your task is a single model call, or a short fixed sequence, plain code is si
 
 **How would you debug a wrong answer from an agent?** I would read the trace step by step, find the first node where the state became wrong, check its input, prompt and tool result, fix that part, and add the case to my evaluation set.
 
-## 20. The whole idea in one paragraph
+## 24. The whole idea in one paragraph
 
 An LLM by itself only produces text. To make it useful, we connect it to tools, data and control logic. LangGraph lets us draw that logic as a graph in which a shared state flows between nodes, and edges decide what happens next, including branches and loops. Checkpoints let the system remember, pause for people and recover from failure. Stores keep long-term knowledge, and subgraphs allow several agents to cooperate. The skill is not in making everything agentic, but in giving the model freedom only where it is useful and keeping everything else predictable.

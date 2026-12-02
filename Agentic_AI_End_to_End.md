@@ -98,7 +98,43 @@ Suppose the interviewer says, "Design a customer support agent that can answer q
 
 Then propose a modest design. A router classifies the request. Simple questions go to a RAG pipeline over the help documents. Account questions use tools that can read only the current customer's data. A refund is checked by **deterministic rules** in code, and larger amounts require human approval. The model explains and gathers information, but it is not the final authority on money. Add limits, logging, protection against injected instructions and a clear handover to a person. Explain how you would measure resolution rate, wrong actions, escalation rate, cost and user satisfaction. Finally, discuss what you would build first and what you would add only after measuring.
 
-## 16. Interview questions with answers
+## 16. Following one request through the loop
+
+Let us trace a request in detail. A user writes, "Move my Friday meeting with the design team to Monday." The application sends the model the instructions, the message and the descriptions of tools such as search calendar, check availability and update event. The model cannot know the meeting's details, so it requests a calendar search. The program runs it and finds two Friday meetings with that team.
+
+A good agent does not guess here. It asks the user which one they mean. After the answer, it checks availability on Monday and finds that one attendee is busy at the same hour. It proposes another time, waits for agreement, and only then calls the update tool. Finally it reads back the changed event to confirm that the update really happened, and reports it.
+
+This small story shows four good habits: gather facts before acting, ask when the request is unclear, confirm before changing something, and verify the result.
+
+## 17. Reasoning models and when to plan
+
+Many recent models are trained to spend extra effort thinking before they answer, often through reinforcement learning. They handle planning and multi-step problems better, but take longer and cost more. With them, short and clear goals often work better than telling the model exactly how to think.
+
+A practical design uses **model routing**. A small, fast model handles classification, extraction and simple replies. A strong reasoning model handles planning and difficult decisions. You decide the routing by measuring quality and cost on your own test set.
+
+## 18. Guardrails in layers
+
+No single check is enough, so protection is arranged in layers. **Input guardrails** look at what comes in, such as harmful requests, personal data or suspicious instructions. **Action guardrails** check each tool call before it runs: is this user allowed, are the values within limits, does it need approval? **Output guardrails** check what goes out, such as private information, unsupported claims or a wrong format. Some checks are plain rules and some use a separate model.
+
+Rules written in code are the strongest, because the agent cannot talk its way past them. A sentence in the prompt saying "never refund more than a certain amount" is a request. A check in the refund function is a guarantee.
+
+## 19. Agentic retrieval and other kinds of agents
+
+In **agentic RAG**, retrieval becomes a tool that the agent decides how to use. It can choose between a vector index, a keyword search and a database, reformulate the query, and search again if the evidence is weak.
+
+A **coding agent** reads, edits and runs code, and benefits from clear feedback from tests. A **deep research agent** searches many sources and writes a report with citations. A **computer use agent** looks at screenshots and controls a mouse and keyboard, which is flexible but slower and easier to mislead than calling a proper API. If an API exists, prefer it.
+
+## 20. Why a retry helps, with numbers
+
+Earlier we saw that ten steps at 95 percent each succeed together only about 60 percent of the time. Now suppose every failed step is **detected** and tried once more, and the two attempts fail independently. A step then fails only if both attempts fail, which has a chance of 0.05 times 0.05, or 0.0025. Each step succeeds 99.75 percent of the time, and ten steps succeed about 97.5 percent of the time.
+
+The lesson is that **verification** is very valuable. But notice the assumptions. If the failure is not detected, there is no retry. If the model makes the same mistake for the same reason, the attempts are not independent. So feed the error message back, and change something on the second attempt.
+
+## 21. Levels of human oversight
+
+With **human in the loop**, a person approves actions before they happen. With **human on the loop**, the agent acts while a person watches and can step in. With **human out of the loop**, the agent acts alone and is reviewed later, if at all. Match the level to the harm a mistake could cause. A sensible path is to begin with suggestions only, then act with approval, and widen freedom as measured reliability grows.
+
+## 22. Interview questions with answers
 
 Say your own answer aloud before reading each one.
 
@@ -122,6 +158,6 @@ Say your own answer aloud before reading each one.
 
 **How would you reduce cost and delay?** Use fewer steps, smaller models for easy work, parallel calls, caching, shorter context and plain code where no model is needed.
 
-## 17. The whole idea in one paragraph
+## 23. The whole idea in one paragraph
 
 Agentic AI turns a model that only writes text into a system that can pursue goals. The model reasons, calls tools, reads results and remembers what matters, inside a loop with limits. Planning patterns shape how it works, context engineering decides what it sees, and multiple agents can divide the labour when that truly helps. Because errors build up across steps and actions can cause harm, the real skill lies in good tool design, reliability, safety and careful evaluation, and in knowing when a simple workflow is the better answer.

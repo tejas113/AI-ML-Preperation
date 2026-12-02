@@ -76,7 +76,39 @@ Protect against this with limits on steps, time and cost, checks that verify rea
 
 Check whether the final result is correct and complete. Also study the path: was the plan sensible, were tasks delegated well, was important information lost during summarization, and how many steps and tokens were used? Because runs differ, repeat each test several times. Traces are essential, since a long run is impossible to understand from the final answer alone. Compare against a simpler agent as a baseline, to show that the extra machinery is worth its cost.
 
-## 13. Interview questions with answers
+## 13. Why long contexts go wrong
+
+It is worth understanding the problem more deeply, because it justifies the whole design. As a context grows, several things can happen. **Context distraction** is when the model pays too much attention to its long history and keeps repeating earlier actions instead of finding a new step. **Context confusion** is when irrelevant material, such as too many tool descriptions, leads to poor choices. **Context clash** is when two pieces of information in the context disagree, for example an early wrong guess and a later correct result. **Context poisoning** is when a false statement enters the context and is then treated as fact in every later step.
+
+These names are informal, but they give you a useful way to talk. The remedies fall into four actions. **Write** information outside the context, into files or memory. **Select** only what is relevant and bring it back. **Compress** by summarizing or trimming. **Isolate** by giving separate tasks to separate contexts. Planning, files, summaries and subagents are simply these four actions in practice.
+
+There is also a cost reason. In a basic loop, the whole history is sent to the model again at every step. If each step adds about 2,000 tokens, then step 1 sends 2,000, step 2 sends 4,000, and so on. After 50 steps the total sent is 2,000 multiplied by the sum of 1 to 50, which is about 2.55 million tokens. Keeping the context small therefore saves a great deal of money. **Prompt caching**, where the provider reuses computation for an unchanged beginning of the prompt, also helps, which is one reason to keep the start of the context stable.
+
+## 14. Writing good subagent tasks
+
+A subagent cannot read the main agent's mind. A task such as "look into pricing" is too vague. A good task states the **objective**, the necessary **background**, the **boundaries** of what to include and exclude, the **tools or sources** to prefer and the **format of the answer**. For example: "Find the current pricing model of database A from its official pages. Do not compare it with others. Return the pricing units, the free limits and the source links, and say clearly if something could not be found."
+
+When a subagent is defined in the Deep Agents library, it is typically given a name, a description that tells the main agent when to use it, its own instructions, and optionally its own tools and model. The description is important, because the main agent chooses a subagent by reading it, just as it chooses a tool.
+
+Parallel subagents work best on **reading** tasks, such as research, where their results can simply be combined. They are harder to use for **writing** tasks, such as editing the same code, because each makes assumptions the others cannot see. In that case it is often safer to let one agent do the writing.
+
+## 15. Human approval in a deep agent
+
+You can mark particular tools as needing approval, such as deleting a file, running a shell command or sending an email. When the agent requests such a tool, the run pauses using LangGraph's interrupt mechanism. A person can then approve the action, edit its inputs or reject it, and the run resumes. This needs a checkpointer so that the paused state is saved.
+
+Choose these points carefully. If everything needs approval, people stop reading and simply click yes, which is called **approval fatigue**. Let harmless reading actions run freely, and ask for approval only where a mistake would matter.
+
+## 16. A second example: a coding agent
+
+Suppose the task is to fix a failing test in a large project. The agent first searches the files and reads only the relevant parts, since loading the whole project would be impossible. It writes a short plan. It runs the test in a **sandbox** to see the actual error. It may ask a subagent to explore how a certain function is used across the code. It edits the file, runs the test again and, if it still fails, studies the new message and revises its plan. Finally it runs the other tests to make sure nothing else broke, and reports what it changed.
+
+This example shows why coding is a good fit for agents. The environment gives **clear feedback**: a test passes or fails. Where feedback is weak, as in judging whether an essay is persuasive, agents are much harder to trust. Watch also for a model that makes a test pass the wrong way, for instance by changing the test itself. Permissions and review should prevent this.
+
+## 17. How to debug a deep agent
+
+Begin with the trace and find the **first** step where things went wrong, not the last. Ask whether the agent had the information it needed at that moment. If it did not, the problem is in context management, such as a summary that dropped a detail or a subagent given too little background. If it had the information but chose badly, look at the instructions and tool descriptions, or use a stronger model. Then add the case to your evaluation set so the same failure is noticed if it returns.
+
+## 18. Interview questions with answers
 
 Say your own answer aloud before reading each one.
 
@@ -94,6 +126,6 @@ Say your own answer aloud before reading each one.
 
 **What are the main risks?** Runaway cost, compounding errors, information lost in summaries, conflicting subagents and prompt injection.
 
-## 14. The whole idea in one paragraph
+## 19. The whole idea in one paragraph
 
 A simple agent struggles with long tasks because it loses its plan and drowns in its own context. A deep agent keeps the same loop and adds support around it: careful instructions, a to-do list to plan, files to hold information, subagents to take on side tasks with clean contexts, and summarization and memory to manage what is remembered. LangChain's Deep Agents library packages these on top of LangGraph. The approach is powerful for open-ended work, but it needs limits, permissions, verification and evaluation, and it should be chosen only when a simpler design is not enough.
